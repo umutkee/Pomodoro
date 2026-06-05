@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pomodoro • Odak Zamanlayıcı</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/remixicon/4.2.0/remixicon.min.css"/>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        :root { color-scheme: dark; }
+        * { font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; }
+        .display { font-family: 'Space Grotesk', monospace; }
+        body { background: #020617; }
+        .glass { backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+        .scroll-thin::-webkit-scrollbar { width: 6px; }
+        .scroll-thin::-webkit-scrollbar-track { background: transparent; }
+        .scroll-thin::-webkit-scrollbar-thumb { background: rgba(255,255,255,.15); border-radius: 999px; }
+        .scroll-thin::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.25); }
+        @keyframes pulse-ring { 0% { transform: scale(.8); opacity: .8 } 100% { transform: scale(1.4); opacity: 0 } }
+        .pulse-ring::before { content:''; position:absolute; inset:-8px; border-radius:999px; border:2px solid currentColor; animation:pulse-ring 2s cubic-bezier(.4,0,.6,1) infinite; }
+        @keyframes float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-10px) } }
+        .float { animation: float 6s ease-in-out infinite; }
+    </style>
+</head>
+<body class="min-h-screen text-white selection:bg-fuchsia-500/30">
+    <!-- Arka Plan -->
+    <div class="fixed inset-0 -z-10 overflow-hidden">
+        <div class="absolute inset-0 bg-[#020617]"></div>
+        <div class="absolute inset-0 opacity-[0.08] mix-blend-soft-light" style="background-image:radial-gradient(white 1px, transparent 1px); background-size:24px 24px;"></div>
+        <div class="absolute -top-1/2 left-1/2 -translate-x-1/2 w-[1200px] h-[1200px] rounded-full opacity-[0.15] blur-3xl" style="background:radial-gradient(circle, #a855f7 0%, #ec4899 25%, #0ea5e9 50%, transparent 70%)"></div>
+        <div class="absolute bottom-0 left-0 w-full h-[40vh] bg-gradient-to-t from-[#020617] to-transparent"></div>
+    </div>
+
+    <div class="max-w-[1200px] mx-auto px-4 md:px-8 py-6 md:py-10">
+        <!-- Başlık Alanı -->
+        <header class="flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="size-11 rounded-2xl bg-gradient-to-br from-fuchsia-500 to-cyan-500 grid place-items-center shadow-lg shadow-fuchsia-500/20">
+                    <i class="ri-timer-flash-fill text-2xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl md:text-2xl font-extrabold tracking-tight">Pomodoro</h1>
+                    <p class="text-xs text-white/50 -mt-0.5">Odaklan. Üret. Dinlen.</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button id="statsBtn" class="size-10 grid place-items-center rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition">
+                    <i class="ri-bar-chart-box-line text-lg"></i>
+                </button>
+                <button id="settingsBtn" class="size-10 grid place-items-center rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition">
+                    <i class="ri-settings-3-line text-lg"></i>
+                </button>
+            </div>
+        </header>
+
+        <main class="grid lg:grid-cols-[1.1fr_0.9fr] gap-8 md:gap-12 mt-8 md:mt-16 items-start">
+            <!-- Sol: Zamanlayıcı -->
+            <section>
+                <!-- Mod Sekmeleri -->
+                <div class="flex items-center justify-center">
+                    <div class="inline-flex p-1 sm:p-1.5 rounded-full bg-white/[0.06] border border-white/10 backdrop-blur-xl">
+                        <button data-mode="pomodoro" class="mode-btn px-3 sm:px-4 md:px-6 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-semibold transition">Pomodoro</button>
+                        <button data-mode="short" class="mode-btn px-3 sm:px-4 md:px-6 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-semibold transition text-white/60 hover:text-white">Kısa Mola</button>
+                        <button data-mode="long" class="mode-btn px-3 sm:px-4 md:px-6 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-semibold transition text-white/60 hover:text-white">Uzun Mola</button>
+                    </div>
+                </div>
+
+                <!-- Zamanlayıcı Çemberi -->
+                <div class="mt-8 md:mt-14 flex justify-center">
+                    <div class="relative">
+                        <!-- Işıltı Efekti -->
+                        <div class="absolute inset-0 blur-3xl opacity-40">
+                            <div class="w-[260px] h-[260px] sm:w-[320px] sm:h-[320px] md:w-[420px] md:h-[420px] rounded-full bg-gradient-to-br from-fuchsia-600 via-cyan-500 to-violet-600"></div>
+                        </div>
+                        
+                        <div class="relative size-[260px] sm:size-[320px] md:size-[420px]">
+                            <svg class="absolute inset-0 -rotate-90 w-full h-full" viewBox="0 0 420 420">
+                                <defs>
+                                    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                        <stop offset="0%" stop-color="#a855f7"/>
+                                        <stop offset="50%" stop-color="#ec4899"/>
+                                        <stop offset="100%" stop-color="#22d3ee"/>
+                                    </linearGradient>
+                                    <filter id="glow">
+                                        <feGaussianBlur stdDeviation="8" result="coloredBlur"/>
+                                        <feMerge>
+                                            <feMergeNode in="coloredBlur"/>
+                                            <feMergeNode in="SourceGraphic"/>
+                                        </feMerge>
+                                    </filter>
+                                </defs>
+                                <circle cx="210" cy="210" r="190" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="20"/>
+                                <circle id="progress" cx="210" cy="210" r="190" fill="none" stroke="url(#grad)" stroke-width="20" stroke-linecap="round" stroke-dasharray="1193.8" stroke-dashoffset="1193.8" filter="url(#glow)" class="transition-[stroke-dashoffset] duration-1000 linear"/>
+                            </svg>
+                            
+                            <div class="absolute inset-[20px] sm:inset-[24px] md:inset-[28px] rounded-full bg-[#020617]/80 border border-white/10 glass flex flex-col items-center justify-center shadow-2xl">
+                                <div class="text-center px-2">
+                                    <div id="timeDisplay" class="display text-[52px] sm:text-[68px] md:text-[88px] font-bold tracking-tight leading-none">25:00</div>
+                                    <div id="statusText" class="mt-2 text-sm font-medium text-white/60">Başlamaya hazır mısın?</div>
+                                    <div id="cycleInfo" class="mt-1 text-xs text-white/40">#1 Pomodoro • 0/4 tamamlandı</div>
+                                </div>
+
+                                <!-- Kontroller -->
+                                <div class="flex items-center gap-2 md:gap-3 mt-5 md:mt-8">
+                                    <button id="resetBtn" class="size-10 md:size-12 grid place-items-center rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 transition active:scale-95">
+                                        <i class="ri-restart-line text-lg md:text-xl"></i>
+                                    </button>
+                                    <button id="playPauseBtn" class="relative group">
+                                        <div class="absolute inset-0 bg-gradient-to-br from-fuchsia-600 to-cyan-500 rounded-2xl blur-xl opacity-60 group-hover:opacity-80 transition"></div>
+                                        <div class="relative h-12 md:h-14 px-6 md:px-10 rounded-2xl bg-gradient-to-br from-fuchsia-600 to-cyan-500 flex items-center gap-2 font-bold text-base md:text-lg shadow-lg shadow-fuchsia-600/25 active:scale-[0.98] transition">
+                                            <i id="playIcon" class="ri-play-fill text-xl md:text-2xl"></i>
+                                            <span id="playText">Başlat</span>
+                                        </div>
+                                    </button>
+                                    <button id="skipBtn" class="size-10 md:size-12 grid place-items-center rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 transition active:scale-95">
+                                        <i class="ri-skip-forward-line text-lg md:text-xl"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Küçük İstatistikler -->
+                <div class="mt-10 grid grid-cols-3 gap-3 max-w-md mx-auto">
+                    <div class="rounded-2xl bg-white/[0.04] border border-white/10 p-4 text-center">
+                        <div class="text-2xl font-bold display" id="statFocus">0</div>
+                        <div class="text-xs text-white/50 mt-0.5">Odak (dk)</div>
+                    </div>
+                    <div class="rounded-2xl bg-white/[0.04] border border-white/10 p-4 text-center">
+                        <div class="text-2xl font-bold display" id="statSessions">0</div>
+                        <div class="text-xs text-white/50 mt-0.5">Seans</div>
+                    </div>
+                    <div class="rounded-2xl bg-white/[0.04] border border-white/10 p-4 text-center">
+                        <div class="text-2xl font-bold display" id="statStreak">0</div>
+                        <div class="text-xs text-white/50 mt-0.5">Seri</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Sağ: Görevler -->
+            <section class="lg:sticky lg:top-10">
+                <div class="rounded-[2rem] border border-white/10 bg-gradient-to-b from-white/[0.07] to-white/[0.03] glass shadow-2xl overflow-hidden">
+                    <div class="p-6 md:p-8">
+                        <div class="flex items-start justify-between gap-4">
+                            <div>
+                                <h2 class="text-2xl font-extrabold tracking-tight">Görevler</h2>
+                                <p class="text-sm text-white/50 mt-1">Odaklanacağın işi seç, pomodoroları say.</p>
+                            </div>
+                            <div class="flex items-center gap-2 text-xs">
+                                <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/20 font-medium" id="activeTaskCount">0 aktif</span>
+                            </div>
+                        </div>
+
+                        <!-- Görev Ekle -->
+                        <form id="taskForm" class="mt-6 flex gap-2">
+                            <div class="flex-1 relative">
+                                <input id="taskInput" type="text" placeholder="Yeni görev ekle... (Enter)" class="w-full h-12 pl-11 pr-4 rounded-2xl bg-black/30 border border-white/10 focus:border-fuchsia-500/50 focus:outline-none focus:ring-4 focus:ring-fuchsia-500/10 text-sm placeholder:text-white/30 transition" maxlength="120" />
+                                <i class="ri-add-line absolute left-4 top-1/2 -translate-y-1/2 text-white/40 text-lg"></i>
+                            </div>
+                            <button class="size-12 grid place-items-center rounded-2xl bg-white/10 hover:bg-white/15 border border-white/10 transition active:scale-95">
+                                <i class="ri-corner-down-left-line text-lg"></i>
+                            </button>
+                        </form>
+
+                        <!-- Görev Listesi -->
+                        <div id="taskList" class="mt-6 space-y-2.5 max-h-[420px] overflow-y-auto pr-2 scroll-thin">
+                            <!-- Görevler buraya eklenir -->
+                        </div>
+
+                        <!-- Boş Durum -->
+                        <div id="emptyState" class="hidden mt-10 text-center py-10">
+                            <div class="size-16 mx-auto rounded-2xl bg-white/5 grid place-items-center mb-4">
+                                <i class="ri-task-line text-3xl text-white/30"></i>
+                            </div>
+                            <p class="text-white/70 font-medium">Henüz görev yok</p>
+                            <p class="text-sm text-white/40 mt-1">Yukarıdan bir görev ekleyerek başla</p>
+                        </div>
+                    </div>
+
+                    <!-- Alt Bilgi -->
+                    <div class="border-t border-white/10 bg-black/20 px-6 md:px-8 py-4 flex items-center justify-between">
+                        <button id="clearCompleted" class="text-xs font-medium text-white/50 hover:text-white transition">Tamamlananları temizle</button>
+                        <div class="text-xs text-white/30">Sürükle-bırak ile sırala</div>
+                    </div>
+                </div>
+
+                <!-- İpucu -->
+                <div class="mt-4 rounded-2xl border border-amber-500/20 bg-amber-500/10 p-4 flex gap-3">
+                    <i class="ri-lightbulb-flash-line text-amber-300 text-xl mt-0.5"></i>
+                    <div class="text-sm leading-relaxed">
+                        <p class="font-semibold text-amber-200"> İpucu</p>
+                        <p class="text-amber-100/80 mt-0.5">25 dakika odak + 5 dakika mola = 1 Pomodoro. 4 pomodoro sonrası 15-30 dk uzun mola ver.</p>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Sayfa Altı -->
+        <footer class="mt-16 md:mt-24 pb-10 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-white/30 border-t border-white/10 pt-6">
+            <p>© 2026 Pomodoro • Umut Berk</p>
+            <div class="flex items-center gap-4">
+                <button id="soundToggle" class="hover:text-white transition flex items-center gap-1.5"><i class="ri-volume-up-line"></i> Ses Açık</button>
+                <button id="notifToggle" class="hover:text-white transition flex items-center gap-1.5"><i class="ri-notification-3-line"></i> Bildirim</button>
+                <span class="hidden md:inline">•</span>
+                <a href="#" class="hover:text-white transition">Kısayollar</a>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Ayarlar Modalı -->
+    <div id="settingsModal" class="fixed inset-0 z-50 hidden">
+        <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" data-close></div>
+        <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[92vw] max-w-lg max-h-[90vh] overflow-y-auto">
+            <div class="rounded-[1.75rem] border border-white/15 bg-[#0b1220]/90 glass shadow-2xl overflow-hidden">
+                <div class="p-7">
+                    <div class="flex items-start justify-between">
+                        <div>
+                            <h3 class="text-2xl font-extrabold">Ayarlar</h3>
+                            <p class="text-sm text-white/50 mt-1">Zamanlarını ve tercihlerini özelleştir</p>
+                        </div>
+                        <button data-close class="size-9 grid place-items-center rounded-xl bg-white/5 hover:bg-white/10 transition">
+                            <i class="ri-close-line text-xl"></i>
+                        </button>
+                    </div>
+
+                    <div class="mt-7 space-y-6">
+                        <!-- Süreler -->
+                        <div>
+                            <label class="text-xs font-semibold uppercase tracking-wider text-white/50">Süreler (dakika)</label>
+                            <div class="grid grid-cols-3 gap-3 mt-3">
+                                <div>
+                                    <label class="text-xs text-white/60">Pomodoro</label>
+                                    <input id="setPomodoro" type="number" min="1" max="90" class="mt-1 w-full h-11 rounded-xl bg-black/40 border border-white/10 px-3 text-sm focus:outline-none focus:border-fuchsia-500/50 focus:ring-4 focus:ring-fuchsia-500/10">
+                                </div>
+                                <div>
+                                    <label class="text-xs text-white/60">Kısa Mola</label>
+                                    <input id="setShort" type="number" min="1" max="30" class="mt-1 w-full h-11 rounded-xl bg-black/40 border border-white/10 px-3 text-sm focus:outline-none focus:border-fuchsia-500/50 focus:ring-4 focus:ring-fuchsia-500/10">
+                                </div>
+                                <div>
+                                    <label class="text-xs text-white/60">Uzun Mola</label>
+                                    <input id="setLong" type="number" min="1" max="60" class="mt-1 w-full h-11 rounded-xl bg-black/40 border border-white/10 px-3 text-sm focus:outline-none focus:border-fuchsia-500/50 focus:ring-4 focus:ring-fuchsia-500/10">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Otomatik -->
+                        <div class="space-y-3">
+                            <label class="flex items-center justify-between p-4 rounded-2xl bg-white/[0.04] border border-white/10 cursor-pointer hover:bg-white/[0.06] transition">
+                                <div>
+                                    <div class="font-semibold text-sm">Otomatik başlat</div>
+                                    <div class="text-xs text-white/50">Moladan sonra bir sonraki seansı otomatik başlat</div>
+                                </div>
+                                <input id="setAutoStart" type="checkbox" class="sr-only peer">
+                                <div class="w-11 h-7 rounded-full bg-white/10 peer-checked:bg-fuchsia-600 relative transition after:absolute after:top-[2px] after:left-[2px] after:size-6 after:bg-white after:rounded-full after:transition peer-checked:after:translate-x-4"></div>
+                            </label>
+
+                            <label class="flex items-center justify-between p-4 rounded-2xl bg-white/[0.04] border border-white/10 cursor-pointer hover:bg-white/[0.06] transition">
+                                <div>
+                                    <div class="font-semibold text-sm">Uzun mola aralığı</div>
+                                    <div class="text-xs text-white/50">Kaç pomodoro sonrası uzun mola</div>
+                                </div>
+                                <select id="setLongInterval" class="h-9 rounded-xl bg-black/40 border border-white/10 px-3 text-sm focus:outline-none">
+                                    <option value="2">2</option>
+                                    <option value="3">3</option>
+                                    <option value="4">4</option>
+                                    <option value="5">5</option>
+                                    <option value="6">6</option>
+                                </select>
+                            </label>
+                        </div>
+
+                        <!-- Tema -->
+                        <div>
+                            <label class="text-xs font-semibold uppercase tracking-wider text-white/50">Tema</label>
+                            <div class="grid grid-cols-3 gap-2 mt-3">
+                                <button data-theme="aurora" class="theme-btn h-16 rounded-2xl border-2 border-fuchsia-500 bg-gradient-to-br from-fuchsia-600 to-cyan-500 relative">
+                                    <span class="absolute bottom-1.5 left-1/2 -translate-x-1/2 text-[10px] font-bold">Aurora</span>
+                                </button>
+                                <button data-theme="ocean" class="theme-btn h-16 rounded-2xl border border-white/10 bg-gradient-to-br from-blue-600 to-cyan-500 opacity-70 hover:opacity-100">
+                                    <span class="absolute bottom-1.5 left-1/2 -translate-x-1/2 text-[10px] font-bold">Ocean</span>
+                                </button>
+                                <button data-theme="sunset" class="theme-btn h-16 rounded-2xl border border-white/10 bg-gradient-to-br from-orange-600 to-pink-600 opacity-70 hover:opacity-100">
+                                    <span class="absolute bottom-1.5 left-1/2 -translate-x-1/2 text-[10px] font-bold">Sunset</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-8 flex gap-3">
+                        <button id="saveSettings" class="flex-1 h-12 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-cyan-500 font-bold shadow-lg shadow-fuchsia-600/25 active:scale-[0.98] transition">Kaydet</button>
+                        <button data-close class="h-12 px-6 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/10 font-semibold transition">İptal</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- İstatistikler Modalı -->
+    <div id="statsModal" class="fixed inset-0 z-50 hidden">
+        <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" data-close></div>
+        <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[92vw] max-w-2xl max-h-[90vh] overflow-y-auto">
+            <div class="rounded-[1.75rem] border border-white/15 bg-[#0b1220]/90 glass shadow-2xl overflow-hidden">
+                <div class="p-7">
+                    <div class="flex items-start justify-between">
+                        <div>
+                            <h3 class="text-2xl font-extrabold">İstatistikler</h3>
+                            <p class="text-sm text-white/50 mt-1">Bugünkü performansın</p>
+                        </div>
+                        <button data-close class="size-9 grid place-items-center rounded-xl bg-white/5 hover:bg-white/10 transition">
+                            <i class="ri-close-line text-xl"></i>
+                        </button>
+                    </div>
+
+                    <div class="mt-7 grid md:grid-cols-4 gap-3">
+                        <div class="rounded-2xl bg-gradient-to-br from-fuchsia-600/20 to-cyan-600/20 border border-fuchsia-500/30 p-4">
+                            <div class="text-3xl font-bold display" id="modalFocus">0</div>
+                            <div class="text-xs text-white/70 mt-1">Toplam odak (dk)</div>
+                        </div>
+                        <div class="rounded-2xl bg-white/[0.04] border border-white/10 p-4">
+                            <div class="text-3xl font-bold display" id="modalSessions">0</div>
+                            <div class="text-xs text-white/60 mt-1">Tamamlanan</div>
+                        </div>
+                        <div class="rounded-2xl bg-white/[0.04] border border-white/10 p-4">
+                            <div class="text-3xl font-bold display" id="modalTasks">0</div>
+                            <div class="text-xs text-white/60 mt-1">Görev bitti</div>
+                        </div>
+                        <div class="rounded-2xl bg-white/[0.04] border border-white/10 p-4">
+                            <div class="text-3xl font-bold display" id="modalStreak">0</div>
+                            <div class="text-xs text-white/60 mt-1">Günlük seri</div>
+                        </div>
+                    </div>
+
+                    <!-- Haftalık Grafik -->
+                    <div class="mt-6">
+                        <h4 class="text-sm font-semibold text-white/70 mb-3">Son 7 Gün</h4>
+                        <div class="flex items-end gap-2 h-32" id="weekChart"></div>
+                    </div>
+
+                    <button data-close class="mt-8 w-full h-12 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/10 font-semibold transition">Kapat</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bildirim (Toast) -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] hidden">
+        <div class="px-5 py-3 rounded-2xl bg-[#0b1220] border border-white/15 shadow-2xl flex items-center gap-3">
+            <i class="ri-checkbox-circle-fill text-emerald-400 text-xl"></i>
+            <span class="text-sm font-medium" id="toastText">Ayarlar kaydedildi</span>
+        </div>
+    </div>
+
+    <script>
+    // Durum (State)
+    const state = {
+        mode: 'pomodoro',
+        isRunning: false,
+        timeLeft: 25 * 60,
+        totalTime: 25 * 60,
+        interval: null,
+        sessionsCompleted: 0,
+        cycleCount: 0,
+        activeTaskId: null,
+        soundEnabled: true,
+        notificationsEnabled: false,
+        settings: {
+            pomodoro: 25,
+            short: 5,
+            long: 15,
+            autoStart: false,
+            longInterval: 4,
+            theme: 'aurora'
+        },
+        stats: {
+            focusMinutes: 0,
+            sessions: 0,
+            tasksCompleted: 0,
+            streak: 0,
+            lastDate: null,
+            week: Array(7).fill(0)
+        },
+        tasks: []
+    };
+
+    // DOM Elemanları
+    const $ = s => document.querySelector(s);
+    const $$ = s => [...document.querySelectorAll(s)];
+    const timeDisplay = $('#timeDisplay');
+    const statusText = $('#statusText');
+    const cycleInfo = $('#cycleInfo');
+    const progress = $('#progress');
+    const playPauseBtn = $('#playPauseBtn');
+    const playIcon = $('#playIcon');
+    const playText = $('#playText');
+    const modeBtns = $$('.mode-btn');
+    const taskList = $('#taskList');
+    const taskForm = $('#taskForm');
+    const taskInput = $('#taskInput');
+    const emptyState = $('#emptyState');
+
+    // Ses
+    const audioCtx = typeof AudioContext !== 'undefined' ? new AudioContext() : null;
+    function beep(freq=880, dur=200) {
+        if (!state.soundEnabled || !audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.frequency.value = freq;
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        gain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.3, audioCtx.currentTime + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur/1000);
+        osc.start();
+        osc.stop(audioCtx.currentTime + dur/1000);
+    }
+
+    // Yardımcı Fonksiyonlar
+    const fmt = s => `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+    const save = () => localStorage.setItem('pomodoro-state', JSON.stringify({settings:state.settings, tasks:state.tasks, stats:state.stats, sessionsCompleted:state.sessionsCompleted, cycleCount:state.cycleCount}));
+    const load = () => {
+        try {
+            const data = JSON.parse(localStorage.getItem('pomodoro-state')||'{}');
+            if (data.settings) Object.assign(state.settings, data.settings);
+            if (data.tasks) state.tasks = data.tasks;
+            if (data.stats) state.stats = data.stats;
+            if (data.sessionsCompleted) state.sessionsCompleted = data.sessionsCompleted;
+            if (data.cycleCount) state.cycleCount = data.cycleCount;
+        } catch {}
+    };
+
+    // Zamanlayıcı
+    const CIRC = 2 * Math.PI * 190;
+    progress.style.strokeDasharray = CIRC;
+    
+    function updateDisplay() {
+        timeDisplay.textContent = fmt(state.timeLeft);
+        const ratio = 1 - (state.timeLeft / state.totalTime);
+        progress.style.strokeDashoffset = CIRC * (1 - ratio);
+        document.title = `${fmt(state.timeLeft)} • ${state.mode==='pomodoro'?'Odak':state.mode==='short'?'Kısa Mola':'Uzun Mola'} • Pomodoro`;
+    }
+
+    function setMode(mode, auto=false) {
+        state.mode = mode;
+        state.isRunning = false;
+        clearInterval(state.interval);
+        const mins = state.settings[mode==='pomodoro'?'pomodoro':mode==='short'?'short':'long'];
+        state.totalTime = state.timeLeft = mins * 60;
+        updateDisplay();
+        updateModeUI();
+        playIcon.className = 'ri-play-fill text-2xl';
+        playText.textContent = 'Başlat';
+        statusText.textContent = mode==='pomodoro' ? 'Odaklanma zamanı' : 'Mola zamanı, nefes al';
+        updateCycleInfo();
+        if (auto && state.settings.autoStart) startTimer();
+    }
+
+    function updateModeUI() {
+        modeBtns.forEach(btn => {
+            const active = btn.dataset.mode === state.mode;
+            btn.classList.toggle('bg-white', active);
+            btn.classList.toggle('text-black', active);
+            btn.classList.toggle('text-white/60', !active);
+        });
+        const colors = {
+            pomodoro: 'from-fuchsia-600 to-cyan-500',
+            short: 'from-emerald-600 to-teal-500',
+            long: 'from-violet-600 to-indigo-500'
+        };
+        playPauseBtn.querySelector('div:last-child').className = `relative h-14 px-10 rounded-2xl bg-gradient-to-br ${colors[state.mode]} flex items-center gap-2 font-bold text-lg shadow-lg active:scale-[0.98] transition`;
+    }
+
+    function updateCycleInfo() {
+        const total = state.settings.longInterval;
+        cycleInfo.textContent = `#${state.cycleCount+1} Pomodoro • ${state.sessionsCompleted % total}/${total} tamamlandı`;
+    }
+
+    function startTimer() {
+        if (state.isRunning) return;
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        state.isRunning = true;
+        playIcon.className = 'ri-pause-fill text-2xl';
+        playText.textContent = 'Durdur';
+        statusText.textContent = state.mode==='pomodoro' ? 'Odaklanıyorsun...' : 'Dinleniyorsun...';
+        
+        state.interval = setInterval(() => {
+            state.timeLeft--;
+            updateDisplay();
+            if (state.timeLeft <= 0) completeSession();
+        }, 1000);
+    }
+
+    function pauseTimer() {
+        state.isRunning = false;
+        clearInterval(state.interval);
+        playIcon.className = 'ri-play-fill text-2xl';
+        playText.textContent = 'Devam';
+        statusText.textContent = 'Duraklatıldı';
+    }
+
+    function resetTimer() {
+        pauseTimer();
+        setMode(state.mode);
+        beep(440, 100);
+    }
+
+    function completeSession() {
+        pauseTimer();
+        beep(880, 300);
+        setTimeout(()=>beep(1100, 300), 350);
+        
+        // Bildirim
+        if (state.notificationsEnabled && 'Notification' in window && Notification.permission === 'granted') {
+            new Notification(state.mode==='pomodoro'?'Mola zamanı! 🎉':'Odak zamanı! 💪', {
+                body: state.mode==='pomodoro' ? 'Harika iş! Şimdi kısa bir mola ver.' : 'Mola bitti, hadi devam!',
+                icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="%23a855f7"/></svg>'
+            });
+        }
+
+        // İstatistikler
+        if (state.mode === 'pomodoro') {
+            state.sessionsCompleted++;
+            state.cycleCount++;
+            const mins = state.settings.pomodoro;
+            state.stats.focusMinutes += mins;
+            state.stats.sessions++;
+            updateStatsUI();
+            
+            // Aktif görevi güncelle
+            if (state.activeTaskId) {
+                const task = state.tasks.find(t => t.id === state.activeTaskId);
+                if (task) {
+                    task.pomodoros++;
+                    if (task.pomodoros >= task.estimate && !task.completed) {
+                        task.completed = true;
+                        state.stats.tasksCompleted++;
+                        showToast('Görev tamamlandı! 🎉');
+                    }
+                    renderTasks();
+                    save();
+                }
+            }
+
+            // Sonraki mod
+            const isLong = state.sessionsCompleted % state.settings.longInterval === 0;
+            setMode(isLong ? 'long' : 'short', true);
+        } else {
+            setMode('pomodoro', true);
+        }
+        updateCycleInfo();
+        save();
+    }
+
+    // Görevler
+    function uid() { return Math.random().toString(36).slice(2); }
+
+    function renderTasks() {
+        taskList.innerHTML = '';
+        const active = state.tasks.filter(t => !t.completed);
+        const done = state.tasks.filter(t => t.completed);
+        const all = [...active, ...done];
+        
+        $('#activeTaskCount').textContent = `${active.length} aktif`;
+        emptyState.classList.toggle('hidden', all.length > 0);
+        
+        all.forEach(task => {
+            const el = document.createElement('div');
+            el.className = `group relative rounded-2xl border transition ${task.id===state.activeTaskId?'border-fuchsia-500/50 bg-fuchsia-500/10':'border-white/10 bg-white/[0.03] hover:bg-white/[0.06]'} ${task.completed?'opacity-60':''}`;
+            el.draggable = true;
+            el.dataset.id = task.id;
+            el.innerHTML = `
+                <div class="p-4 flex items-start gap-3">
+                    <button data-action="toggle" class="mt-0.5 size-5 rounded-full border-2 ${task.completed?'bg-emerald-500 border-emerald-500':'border-white/30 hover:border-white/50'} grid place-items-center transition flex-shrink-0">
+                        ${task.completed?'<i class="ri-check-line text-xs text-black font-bold"></i>':''}
+                    </button>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-start justify-between gap-3">
+                            <h4 class="font-semibold leading-snug ${task.completed?'line-through text-white/50':''}">${escapeHtml(task.title)}</h4>
+                            <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition">
+                                <button data-action="edit" class="size-7 grid place-items-center rounded-lg hover:bg-white/10"><i class="ri-pencil-line text-sm"></i></button>
+                                <button data-action="delete" class="size-7 grid place-items-center rounded-lg hover:bg-white/10 text-rose-300"><i class="ri-delete-bin-line text-sm"></i></button>
+                            </div>
+                        </div>
+                        <div class="mt-2 flex items-center gap-3 text-xs">
+                            <div class="flex items-center gap-1.5">
+                                <div class="flex gap-0.5">
+                                    ${Array(task.estimate).fill(0).map((_,i)=>`<span class="size-2.5 rounded-full ${i<task.pomodoros?'bg-fuchsia-500':'bg-white/15'}"></span>`).join('')}
+                                </div>
+                                <span class="text-white/50">${task.pomodoros}/${task.estimate}</span>
+                            </div>
+                            ${!task.completed?`<button data-action="activate" class="ml-auto px-2.5 py-1 rounded-full ${task.id===state.activeTaskId?'bg-fuchsia-500 text-white':'bg-white/10 hover:bg-white/15'} font-medium transition">${task.id===state.activeTaskId?'Aktif':'Odaklan'}</button>`:''}
+                        </div>
+                    </div>
+                </div>
+            `;
+            taskList.appendChild(el);
+        });
+    }
+
+    function escapeHtml(s) { return s.replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+
+    taskForm.addEventListener('submit', e => {
+        e.preventDefault();
+        const title = taskInput.value.trim();
+        if (!title) return;
+        state.tasks.unshift({ id: uid(), title, pomodoros: 0, estimate: 1, completed: false, createdAt: Date.now() });
+        taskInput.value = '';
+        renderTasks();
+        save();
+        beep(660, 100);
+    });
+
+    taskList.addEventListener('click', e => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const item = btn.closest('[data-id]');
+        const id = item?.dataset.id;
+        const task = state.tasks.find(t => t.id === id);
+        if (!task) return;
+        
+        const action = btn.dataset.action;
+        if (action === 'toggle') {
+            task.completed = !task.completed;
+            if (task.completed) state.stats.tasksCompleted++;
+            renderTasks(); save();
+        } else if (action === 'delete') {
+            state.tasks = state.tasks.filter(t => t.id !== id);
+            if (state.activeTaskId === id) state.activeTaskId = null;
+            renderTasks(); save();
+        } else if (action === 'activate') {
+            state.activeTaskId = task.id;
+            renderTasks();
+            if (!state.isRunning && state.mode === 'pomodoro') startTimer();
+        } else if (action === 'edit') {
+            const newTitle = prompt('Görevi düzenle:', task.title);
+            if (newTitle?.trim()) { task.title = newTitle.trim(); renderTasks(); save(); }
+        }
+    });
+
+    // Sürükle & Bırak
+    let dragEl = null;
+    taskList.addEventListener('dragstart', e => { dragEl = e.target.closest('[data-id]'); e.dataTransfer.effectAllowed = 'move'; });
+    taskList.addEventListener('dragover', e => { e.preventDefault(); const el = e.target.closest('[data-id]'); if (el && el!==dragEl) el.classList.add('ring-2','ring-fuchsia-500'); });
+    taskList.addEventListener('dragleave', e => { e.target.closest('[data-id]')?.classList.remove('ring-2','ring-fuchsia-500'); });
+    taskList.addEventListener('drop', e => {
+        e.preventDefault();
+        const target = e.target.closest('[data-id]');
+        if (!dragEl || !target || dragEl===target) return;
+        const from = state.tasks.findIndex(t=>t.id===dragEl.dataset.id);
+        const to = state.tasks.findIndex(t=>t.id===target.dataset.id);
+        const [moved] = state.tasks.splice(from,1);
+        state.tasks.splice(to,0,moved);
+        renderTasks(); save();
+    });
+
+    // Stats
+    function updateStatsUI() {
+        $('#statFocus').textContent = state.stats.focusMinutes;
+        $('#statSessions').textContent = state.stats.sessions;
+        $('#statStreak').textContent = state.stats.streak;
+    }
+
+    function showStats() {
+        $('#modalFocus').textContent = state.stats.focusMinutes;
+        $('#modalSessions').textContent = state.stats.sessions;
+        $('#modalTasks').textContent = state.stats.tasksCompleted;
+        $('#modalStreak').textContent = state.stats.streak;
+        
+        const chart = $('#weekChart');
+        chart.innerHTML = '';
+        const max = Math.max(1, ...state.stats.week);
+        const days = ['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'];
+        state.stats.week.forEach((v,i)=>{
+            const h = (v/max)*100;
+            chart.innerHTML += `
+                <div class="flex-1 flex flex-col items-center gap-2">
+                    <div class="w-full bg-white/5 rounded-t-xl relative flex items-end justify-center" style="height:100px">
+                        <div class="w-[70%] rounded-t-lg bg-gradient-to-t from-fuchsia-600 to-cyan-500 transition-all" style="height:${h}%"></div>
+                        <span class="absolute -top-6 text-xs font-bold">${v}</span>
+                    </div>
+                    <span class="text-[10px] text-white/40">${days[i]}</span>
+                </div>
+            `;
+        });
+        openModal('#statsModal');
+    }
+
+    // Ayarlar
+    function openSettings() {
+        $('#setPomodoro').value = state.settings.pomodoro;
+        $('#setShort').value = state.settings.short;
+        $('#setLong').value = state.settings.long;
+        $('#setAutoStart').checked = state.settings.autoStart;
+        $('#setLongInterval').value = state.settings.longInterval;
+        openModal('#settingsModal');
+    }
+
+    function saveSettings() {
+        state.settings.pomodoro = Math.max(1, +$('#setPomodoro').value || 25);
+        state.settings.short = Math.max(1, +$('#setShort').value || 5);
+        state.settings.long = Math.max(1, +$('#setLong').value || 15);
+        state.settings.autoStart = $('#setAutoStart').checked;
+        state.settings.longInterval = +$('#setLongInterval').value;
+        save();
+        setMode(state.mode);
+        closeModal('#settingsModal');
+        showToast('Ayarlar kaydedildi');
+    }
+
+    // Modaller
+    function openModal(sel) { $(sel).classList.remove('hidden'); document.body.style.overflow='hidden'; }
+    function closeModal(sel) {
+        const el = typeof sel === 'string' ? $(sel) : sel;
+        if (el) { el.classList.add('hidden'); document.body.style.overflow=''; }
+    }
+    $$('[data-close]').forEach(btn => btn.addEventListener('click', e => {
+        const modal = e.currentTarget.closest('#settingsModal, #statsModal');
+        if (modal) closeModal(modal);
+    }));
+    $('#settingsBtn').addEventListener('click', openSettings);
+    $('#statsBtn').addEventListener('click', showStats);
+    $('#saveSettings').addEventListener('click', saveSettings);
+
+    // Toast Bildirimi
+    let toastTimer;
+    function showToast(msg) {
+        $('#toastText').textContent = msg;
+        $('#toast').classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(()=>$('#toast').classList.add('hidden'), 2500);
+    }
+
+    // Kontroller
+    playPauseBtn.addEventListener('click', ()=> state.isRunning ? pauseTimer() : startTimer());
+    $('#resetBtn').addEventListener('click', resetTimer);
+    $('#skipBtn').addEventListener('click', ()=> { if(confirm('Seansı atlamak istediğine emin misin?')) completeSession(); });
+    modeBtns.forEach(btn=>btn.addEventListener('click', ()=> setMode(btn.dataset.mode)));
+    $('#clearCompleted').addEventListener('click', ()=>{ state.tasks = state.tasks.filter(t=>!t.completed); renderTasks(); save(); showToast('Tamamlananlar temizlendi'); });
+    
+    // Ses & Bildirim geçişleri
+    $('#soundToggle').addEventListener('click', function(){
+        state.soundEnabled = !state.soundEnabled;
+        this.innerHTML = `<i class="ri-volume-${state.soundEnabled?'up':'mute'}-line"></i> Ses ${state.soundEnabled?'Açık':'Kapalı'}`;
+        if (state.soundEnabled) beep(660,100);
+    });
+    $('#notifToggle').addEventListener('click', async function(){
+        if (!('Notification' in window)) return alert('Tarayıcın bildirimleri desteklemiyor');
+        const perm = await Notification.requestPermission();
+        state.notificationsEnabled = perm === 'granted';
+        this.innerHTML = `<i class="ri-notification-3-${state.notificationsEnabled?'fill':'line'}"></i> Bildirim ${state.notificationsEnabled?'Açık':'Kapalı'}`;
+    });
+
+    // Klavye kısayolları
+    document.addEventListener('keydown', e=>{
+        if (e.target.tagName==='INPUT') return;
+        if (e.code==='Space'){ e.preventDefault(); state.isRunning?pauseTimer():startTimer(); }
+        if (e.key==='r'||e.key==='R'){ resetTimer(); }
+        if (e.key==='s'||e.key==='S'){ completeSession(); }
+        if (e.key==='1'){ setMode('pomodoro'); }
+        if (e.key==='2'){ setMode('short'); }
+        if (e.key==='3'){ setMode('long'); }
+    });
+
+    // Tema
+    const themeMap = {
+        aurora:  { from: '#a855f7', via: '#ec4899', to: '#22d3ee', stop0: '#a855f7', stop50: '#ec4899', stop100: '#22d3ee', ring: 'border-fuchsia-500' },
+        ocean:   { from: '#2563eb', via: '#06b6d4', to: '#22d3ee', stop0: '#2563eb', stop50: '#0891b2', stop100: '#22d3ee', ring: 'border-blue-500' },
+        sunset:  { from: '#ea580c', via: '#e11d48', to: '#f97316', stop0: '#ea580c', stop50: '#e11d48', stop100: '#f97316', ring: 'border-orange-500' }
+    };
+    function applyTheme(name) {
+        const t = themeMap[name] || themeMap.aurora;
+        // SVG gradient
+        const g = $('#grad');
+        if (g) {
+            g.children[0].setAttribute('stop-color', t.stop0);
+            g.children[1].setAttribute('stop-color', t.stop50);
+            g.children[2].setAttribute('stop-color', t.stop100);
+        }
+        // Play button gradients
+        const playBtns = $$('#playPauseBtn div');
+        playBtns.forEach(d => {
+            d.className = d.className
+                .replace(/from-\S+/g, `from-[${t.from}]`)
+                .replace(/to-\S+/g, `to-[${t.to}]`);
+        });
+        // Glow bg
+        const glowDiv = document.querySelector('.blur-3xl .rounded-full');
+        if (glowDiv) glowDiv.style.background = `linear-gradient(135deg, ${t.from}, ${t.via}, ${t.to})`;
+        // Background orb
+        const orb = document.querySelector('.absolute.-top-1\\/2');
+        if (orb) orb.style.background = `radial-gradient(circle, ${t.from} 0%, ${t.via} 25%, ${t.to} 50%, transparent 70%)`;
+    }
+    $$('.theme-btn').forEach(btn => btn.addEventListener('click', () => {
+        $$('.theme-btn').forEach(b => { b.classList.remove('border-2','border-fuchsia-500','border-blue-500','border-orange-500'); b.classList.add('border','border-white/10','opacity-70'); });
+        btn.classList.add('border-2'); btn.classList.remove('opacity-70','border-white/10');
+        const t = themeMap[btn.dataset.theme] || themeMap.aurora;
+        btn.classList.add(t.ring);
+        state.settings.theme = btn.dataset.theme;
+        applyTheme(btn.dataset.theme);
+        save();
+        showToast('Tema değişti');
+    }));
+
+    // Başlatma
+    load();
+    applyTheme(state.settings.theme || 'aurora');
+    setMode('pomodoro');
+    renderTasks();
+    updateStatsUI();
+    updateDisplay();
+
+    // Seri mantığı
+    const today = new Date().toDateString();
+    if (state.stats.lastDate !== today) {
+        const yesterday = new Date(Date.now()-86400000).toDateString();
+        if (state.stats.lastDate === yesterday && state.stats.sessions > 0) {
+            state.stats.streak++;
+        } else if (state.stats.lastDate !== today) {
+            state.stats.streak = state.stats.sessions > 0 ? 1 : 0;
+        }
+        state.stats.lastDate = today;
+        save();
+    }
+
+    // Sekme görünürlüğü değişimi
+    document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) updateDisplay(); });
+    </script>
+</body>
+</html>
